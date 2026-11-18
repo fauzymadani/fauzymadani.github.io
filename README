@@ -47,13 +47,16 @@ PREVIEW
 REPOSITORY LAYOUT
 
     bin/helper                   the mite helper (raw/body/sidebar/page/serve)
+    bin/new-post                 scaffold a dated post under words/
+    bin/new-page                 scaffold a standalone page
     Makefile                     build rules
-    README.txt                   this file
+    README                       this file
     pub/style.css                layout + sidebar stylesheet
     pub/mandoc.css               upstream mandoc stylesheet
     sites/<site>/manifest.mk     site config: title, subtitle, dirs, targets
     sites/<site>/mk/*.mk         per-page metadata (drives build + sidebar)
-    sites/<site>/<dir>/<page>.1  the actual content, as mdoc(7)
+    sites/<site>/<page>.1        the actual content, as mdoc(7); posts live
+                                 at words/YYYY/MM/DD/<name>.1
     sites/<site>/_mite/          optional overrides: header.html, footer.html,
                                  style.css, mandoc.css
     out/<site>/                  build output (git-ignored)
@@ -61,35 +64,65 @@ REPOSITORY LAYOUT
 
 ADDING A PAGE
 
-  A page needs two files: an mdoc source and a metadata block.
+  Scaffold, write, build:
 
-  1. Write the content, e.g. sites/<site>/words/my-post.1:
+      $ make new-post NAME=something TITLE="insert title here" \
+            NAV="words displayed on nav"
+      $ $EDITOR sites/<site>/words/2026/08/22/file.1
+      $ make
 
-        .Dd Nov 7, 2026
-        .Dt MY-POST 1
+      NAME   url slug, [a-z0-9-]              something
+      TITLE  the .Sh heading                  "insert title here"
+      NAV    sidebar label, defaults to TITLE "words displayed on nav"
+      DATE   defaults to today                2026-08-22
+
+  new-post writes the mdoc skeleton at words/YYYY/MM/DD/<name>.1 and
+  appends the matching PAGE block to mk/words.mk, so the post shows up
+  in the sidebar as soon as it builds.  A standalone page at the site
+  root (contact, links, ...) is the same idea, except it gets a whole
+  mk file of its own:
+
+      $ make new-page PAGE=uses NAV="what i use"
+
+  Both refuse to overwrite an existing source or mk file.  A literal $
+  has to be escaped as \$$ in TITLE or NAV: make expands $ once and the
+  recipe shell expands it again.
+
+  The words/ tree is the page path: words/2026/08/22/something renders as
+  2026/ > august/ > 22/ > some title.  The path keeps
+  zero-padded numbers because the sidebar rows are sorted as text, and
+  bin/helper swaps the month number for its name only when displaying.
+
+  By hand it is still two files:
+
+  1. Content, e.g. sites/<site>/words/2026/08/22/<name>.1:
+
+        .Dd Aug 22, 2026
+        .Dt something 1
         .Os fauzymadani.github.io
-        .Sh NAME
-        .Nm my-post
-        .Nd one line summary
-        .Sh DESCRIPTION
-        Body text goes here.
+        .Sh some title here
         .Pp
-        Second paragraph.
+        Body text goes here.
 
-  2. Declare it in the matching mk file, e.g. sites/<site>/mk/words.mk:
+     Posts have no NAME section; the first .Sh is the post heading.
 
-        PAGE := words/my-post
+  2. The matching block in sites/<site>/mk/words.mk:
+
+        PAGE := words/2026/08/22/<name>
         HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
 
-        TITLE.$(PAGE) = my-post
+        TITLE.$(PAGE) = <name>
+        NAV.$(PAGE) = <title>
         OS.$(PAGE) = fauzymadani.github.io
         URL.$(PAGE) := /$(PAGE).html
 
-        $(OUT_DIR)/words/my-post.html: $(SRC_DIR)/mk/words.mk
-        $(OUT_DIR)/words/my-post.raw.html: $(SRC_DIR)/words/my-post.1
+        $(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
+        $(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1
 
      PAGE is the path under out/ without the extension, TITLE.$(PAGE)
-     is the <title> and sidebar label, URL.$(PAGE) is the link target.
+     is the <title> and the `gwx(1)` head line, NAV.$(PAGE) is the
+     longer sidebar label (it falls back to the title when missing) and
+     URL.$(PAGE) is the link target.
 
   3. Run `make` and check the sidebar.  The nav tree is generated from
      mk/*.mk, not from the filesystem, so a source without a PAGE
@@ -125,11 +158,12 @@ STYLING
 
   pub/mandoc.css
       Upstream mandoc stylesheet.  Colours come from --bg/--fg;
-      pub/style.css pins it to dark mode and redefines those two
-      variables (#1E1F21 / #C5C8C6).  Near-white body text is too
-      harsh against Times New Roman, so the foreground is a muted grey
-      and the links are the desaturated #81A2BE / #B294BB.  The page is
-      dark regardless of the OS setting (`color-scheme: dark`, <meta
+      pub/style.css pins it to light mode and redefines those two
+      variables (#F5F5F5 page, #17191A ink at 16:1).  Body text is that
+      near-black rather than pure #000, secondary text and nav labels
+      use the muted #5F5F57, rules and dividers #C6BFB0, and links are
+      the desaturated #1A5E86 / #5A4CA8.  The page is light regardless
+      of the OS setting (`color-scheme: light`, <meta
       name="color-scheme">); drop the :root block to follow
       prefers-color-scheme again.
 
@@ -148,7 +182,7 @@ DEPLOY
 
   One-time setup in the repository:
 
-      Settings -> Pages -> Build and deployment source = GitHub Actions
+      Settings - Pages - Build and deployment source = GitHub Actions
 
   .github/workflows/quality.yml runs the same build on pull requests
   and fails if a source has no output or a page is missing from the

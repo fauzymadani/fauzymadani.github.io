@@ -1,26 +1,36 @@
-PAGE := words/uniline
+# Blog posts, one directory per date.  The sidebar tree is generated from
+# the page path alone (bin/helper splits it on `/`), so
+#   words/2026/08/20/uniline  ->  words/ > 2026/ > august/ > 20/ > diagrams in emacs
+# The path uses zero-padded numbers because the rows are sorted as text
+# before the tree is built; bin/helper substitutes the month name for
+# display only.  TITLE stays the short word used by <title> and the
+# `uniline(1)` head line, NAV is the longer leaf label in the sidebar.
+PAGE := words/2026/08/20/uniline
 HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
 TITLE.$(PAGE) = uniline
+NAV.$(PAGE) = diagrams in emacs
 OS.$(PAGE) = fauzymadani.github.io
 URL.$(PAGE) := /$(PAGE).html
 
-$(OUT_DIR)/words/uniline.html: $(SRC_DIR)/mk/words.mk
-$(OUT_DIR)/words/uniline.raw.html: sites/fauzymadani.github.io/words/uniline.1
+$(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
+$(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1
 
-PAGE := words/gwx
+PAGE := words/2026/08/22/gwx
 HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
 TITLE.$(PAGE) = gwx
+NAV.$(PAGE) = installing gwx on arch
 OS.$(PAGE) = fauzymadani.github.io
 URL.$(PAGE) := /$(PAGE).html
 
-$(OUT_DIR)/words/gwx.html: $(SRC_DIR)/mk/words.mk
-$(OUT_DIR)/words/gwx.raw.html: sites/fauzymadani.github.io/words/gwx.1
+$(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
+$(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1
 
-PAGE := words/zotero
+PAGE := words/2026/09/30/zotero
 HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
 TITLE.$(PAGE) = zotero
+NAV.$(PAGE) = academic reference workflow
 OS.$(PAGE) = fauzymadani.github.io
 URL.$(PAGE) := /$(PAGE).html
 
-$(OUT_DIR)/words/zotero.html: $(SRC_DIR)/mk/words.mk
-$(OUT_DIR)/words/zotero.raw.html: sites/fauzymadani.github.io/words/zotero.1
+$(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
+$(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1

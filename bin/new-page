@@ -1,0 +1,71 @@
+#!/bin/sh
+# new-page: scaffold a standalone page at the site root (the shape of
+# contact and links): <page>.1 plus its own mk/<page>.mk.  SITE comes from
+# the Makefile.
+set -eu
+
+site=${SITE:-fauzymadani.github.io}
+src_dir="sites/$site"
+
+die() {
+	echo "new-page: $*" >&2
+	echo "usage: make new-page PAGE=slug [TITLE=label] [NAV=\"sidebar label\"]" >&2
+	exit 1
+}
+
+[ $# -ge 1 ] || die "PAGE is required"
+page=$1
+title=${2:-$1}
+nav=${3:-}
+
+[ -n "$page" ] || die "PAGE is required"
+
+# PAGE is also a make variable owned by the mk files, so a forgotten PAGE=
+# arrives here holding the last page of the site instead of nothing
+printf '%s\n' "$page" | grep -Eq '^[a-z0-9][a-z0-9-]*$' ||
+	die "PAGE must be a bare slug matching [a-z0-9][a-z0-9-]*, got: $page (pass PAGE=<slug>)"
+case $page in
+index | 404) die "$page is reserved" ;;
+esac
+case $title in
+.*) die "TITLE must not start with a dot" ;;
+esac
+
+src="$src_dir/$page.1"
+mk="$src_dir/mk/$page.mk"
+
+[ ! -e "$src" ] || die "$src already exists"
+[ ! -e "$mk" ] || die "$mk already exists"
+
+# printf passes the text through verbatim; a here-document would expand `$`
+# and eat the backslashes mdoc uses for escapes
+{
+	printf '.Dd %s\n' "$(date +'%b %-d, %Y')"
+	printf '.Dt %s 1\n' "$(printf '%s\n' "$page" | tr '[:lower:]' '[:upper:]')"
+	printf '.Os %s\n' "$site"
+	printf '.Sh NAME\n'
+	printf '.Nm %s\n' "$page"
+	printf '.Nd one line summary\n'
+	printf '.Sh DESCRIPTION\n'
+	printf '.Pp\n'
+	printf 'Write the page here.\n'
+} >"$src"
+
+# mirrors mk/contact.mk: PAGE, TITLE, OS, URL and one rule per source; NAV is
+# only written when it was passed, otherwise the title is the sidebar label
+{
+	printf 'PAGE := %s\n' "$page"
+	printf 'HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html\n'
+	printf '\n'
+	printf 'TITLE.$(PAGE) = %s\n' "$title"
+	[ -z "$nav" ] || printf 'NAV.$(PAGE) = %s\n' "$nav"
+	printf 'OS.$(PAGE) = %s\n' "$site"
+	printf 'URL.$(PAGE) := /$(PAGE).html\n'
+	printf '\n'
+	printf '$(OUT_DIR)/%s.html: $(SRC_DIR)/mk/%s.mk\n' "$page" "$page"
+	printf '$(OUT_DIR)/%s.raw.html: %s/%s.1\n' "$page" "$src_dir" "$page"
+} >"$mk"
+
+echo "new-page: wrote $src"
+echo "new-page: wrote $mk"
+echo "new-page: write the page, then \`make\`"

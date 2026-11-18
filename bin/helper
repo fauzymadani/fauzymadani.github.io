@@ -140,13 +140,21 @@ sidebar)
 		# parse the page metadata from mk/*.mk and emit rows
 		# path|url|title-label
 		awk '
+			# `nav` is the optional leaf label for the sidebar.  Titles are
+			# single words (`gwx`), which is too terse once a post sits four
+			# levels down, so a page may set a longer NAV label; pages that
+			# do not fall back to the title.
 			function flush() {
 				if (page != "" && title != "" && url != "") {
-					if (page == "index" || page == "404") return
-					u = url
-					gsub(/\$\(PAGE\)/, page, u)
-					printf "%s|%s|%s\n", page, u, title
+					if (page != "index" && page != "404") {
+						u = url
+						gsub(/\$\(PAGE\)/, page, u)
+						if (nav == "") nav = title
+						printf "%s|%s|%s\n", page, u, nav
+					}
 				}
+				# reset NAV so it cannot leak into the next page block
+				nav = ""
 			}
 			FNR==1 {
 				if (NR > 1) flush()
@@ -156,6 +164,7 @@ sidebar)
 			# block whenever a new PAGE line shows up
 			/^PAGE := / { flush(); page=substr($0, 9); title=""; url="" }
 			/^TITLE\.\$\(PAGE\) = / { title=substr($0, 17) }
+			/^NAV\.\$\(PAGE\) = / { nav=substr($0, 15) }
 			/^URL\.\$\(PAGE\) := / { url=substr($0, 16) }
 			END { flush() }
 		' "$src_dir"/mk/*.mk \
@@ -168,7 +177,10 @@ sidebar)
 				}
 				level = n
 			}
-			BEGIN { level = 0 }
+			BEGIN {
+				level = 0
+				split("january february march april may june july august september october november december", month, " ")
+			}
 			{
 				path=$1; url=$2; title=$3
 				n = split(path, p, "/")
@@ -183,7 +195,14 @@ sidebar)
 					dstack[i] = p[i]
 					dirpath = p[1]
 					for (j = 2; j <= i; j++) dirpath = dirpath "/" p[j]
-					printf "<li class=\"dir\"><details data-dir=\"%s\"><summary>%s/</summary><ul>\n", dirpath, p[i]
+					label = p[i]
+					# a two-digit component directly under a four-digit
+					# year is a month: the path needs `08` so that the
+					# rows sort chronologically, but the tree should read
+					# `august`
+					if (p[i - 1] ~ /^[0-9][0-9][0-9][0-9]$/ && label ~ /^[01][0-9]$/)
+						label = month[label + 0]
+					printf "<li class=\"dir\"><details data-dir=\"%s\"><summary>%s/</summary><ul>\n", dirpath, label
 				}
 				level = dirs
 				printf "<li class=\"page\"><a href=\"%s\">&rsaquo; %s</a></li>\n", url, title

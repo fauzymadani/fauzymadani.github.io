@@ -19,7 +19,7 @@ BODY_HTML_TARGETS = $(HTML_TARGETS:.html=.body.html)
 PAGE_MK = $(wildcard $(SRC_DIR)/mk/*.mk)
 HELPER = ./bin/helper
 
-.PHONY: all build serve clean dirs
+.PHONY: all build serve clean dirs new-post new-page
 
 build: dirs $(HTML_TARGETS) $(STATIC_TARGETS) $(OUT_DIR)/mandoc.css $(OUT_DIR)/pub/style.css
 	@echo "mite: built $(SRC_DIR) -> $(OUT_DIR)"
@@ -55,6 +55,17 @@ $(OUT_DIR)/pub/style.css: pub/style.css
 $(OUT_DIR)/mandoc.css: pub/mandoc.css
 	@mkdir -p "$(dir $@)"
 	@if [ -f "$(SRC_DIR)/_mite/mandoc.css" ]; then cp "$(SRC_DIR)/_mite/mandoc.css" "$@"; else cp pub/mandoc.css "$@"; fi
+
+# scaffolding.  `make new-post` writes words/YYYY/MM/DD/<name>.1 and appends
+# its PAGE block to mk/words.mk; `make new-page` writes <page>.1 plus a whole
+# mk/<page>.mk, the shape of contact and links.  Both refuse to overwrite.
+#   make new-post NAME=gwx TITLE="How I Installed GWX" NAV="installing gwx on arch" DATE=2026-08-22
+#   make new-page PAGE=uses NAV="what i use"
+new-post:
+	@SITE="$(SITE)" ./bin/new-post "$(NAME)" "$(TITLE)" "$(NAV)" "$(DATE)"
+
+new-page:
+	@SITE="$(SITE)" ./bin/new-page "$(PAGE)" "$(TITLE)" "$(NAV)"
 
 serve: build
 	$(HELPER) serve "$(OUT_DIR)" "$(PORT)"

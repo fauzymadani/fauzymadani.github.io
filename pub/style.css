@@ -150,6 +150,11 @@ pre {
 .side-tree ul {
     margin-left: 0.8em;
 }
+/* Posts nest three levels below `words/`, and 0.8em per level eats a third
+   of a 16% column before the label even starts. */
+.side-tree ul ul ul {
+    margin-left: 0.5em;
+}
 
 .side-tree summary {
     cursor: pointer;

@@ -1,0 +1,75 @@
+#!/bin/sh
+# new-post: scaffold a dated post under words/YYYY/MM/DD/ and declare it in
+# mk/words.mk.  SITE comes from the Makefile.
+set -eu
+
+site=${SITE:-fauzymadani.github.io}
+src_dir="sites/$site"
+
+die() {
+	echo "new-post: $*" >&2
+	echo "usage: make new-post NAME=slug TITLE=\"page title\" [NAV=\"sidebar label\"] [DATE=YYYY-MM-DD]" >&2
+	exit 1
+}
+
+[ $# -ge 2 ] || die "NAME and TITLE are required"
+name=$1
+title=$2
+nav=${3:-$2}
+date=${4:-$(date +%F)}
+
+[ -n "$name" ] || die "NAME is required"
+[ -n "$title" ] || die "TITLE is required"
+
+printf '%s\n' "$name" | grep -Eq '^[a-z0-9][a-z0-9-]*$' ||
+	die "NAME must match [a-z0-9][a-z0-9-]*, got: $name"
+case $title in
+.*) die "TITLE must not start with a dot" ;;
+esac
+case $nav in
+.*) die "NAV must not start with a dot" ;;
+esac
+
+# `date -d` both validates DATE and yields the path components, so a typo
+# fails here instead of creating a directory that does not sort
+year=$(date -d "$date" +%Y 2>/dev/null) || die "bad DATE: $date"
+month=$(date -d "$date" +%m)
+day=$(date -d "$date" +%d)
+dd=$(date -d "$date" +'%b %-d, %Y')
+
+page="words/$year/$month/$day/$name"
+src="$src_dir/$page.1"
+mk="$src_dir/mk/words.mk"
+
+[ ! -e "$src" ] || die "$src already exists"
+
+mkdir -p "$(dirname "$src")"
+
+# printf passes the text through verbatim; a here-document would expand `$`
+# and eat the backslashes mdoc uses for escapes
+{
+	printf '.Dd %s\n' "$dd"
+	printf '.Dt %s 1\n' "$(printf '%s\n' "$name" | tr '[:lower:]' '[:upper:]')"
+	printf '.Os %s\n' "$site"
+	printf '.Sh %s\n' "$title"
+	printf '.Pp\n'
+	printf 'Write the post here.\n'
+} >"$src"
+
+# the path alone decides the tree position, the <title> and the `name(1)`
+# head line; TITLE.$(PAGE) stays the short word, NAV is the sidebar label
+{
+	printf '\nPAGE := %s\n' "$page"
+	printf 'HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html\n'
+	printf 'TITLE.$(PAGE) = %s\n' "$name"
+	printf 'NAV.$(PAGE) = %s\n' "$nav"
+	printf 'OS.$(PAGE) = %s\n' "$site"
+	printf 'URL.$(PAGE) := /$(PAGE).html\n'
+	printf '\n'
+	printf '$(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk\n'
+	printf '$(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1\n'
+} >>"$mk"
+
+echo "new-post: wrote $src"
+echo "new-post: declared $page in $mk"
+echo "new-post: write the post, then \`make\`"
