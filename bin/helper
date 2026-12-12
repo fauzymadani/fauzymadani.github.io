@@ -150,7 +150,16 @@ sidebar)
 						u = url
 						gsub(/\$\(PAGE\)/, page, u)
 						if (nav == "") nav = title
-						printf "%s|%s|%s\n", page, u, nav
+						sort_key = page
+						n = split(page, p, "/")
+						if (page == "words/index")
+							sort_key = "words/0000"
+						else if (p[1] == "words" && n == 5 &&
+						    p[2] ~ /^[0-9][0-9][0-9][0-9]$/ &&
+						    p[3] ~ /^[0-9][0-9]$/ &&
+						    p[4] ~ /^[0-9][0-9]$/)
+							sort_key = sprintf("words/%04d/%02d/%02d/%s", 9999 - p[2], 99 - p[3], 99 - p[4], p[5])
+						printf "%s|%s|%s|%s\n", page, u, nav, sort_key
 					}
 				}
 				# reset NAV so it cannot leak into the next page block
@@ -168,7 +177,7 @@ sidebar)
 			/^URL\.\$\(PAGE\) := / { url=substr($0, 16) }
 			END { flush() }
 		' "$src_dir"/mk/*.mk \
-		| sort \
+		| sort -t'|' -k4,4 \
 		| awk -F'|' '
 			# build the dir tree
 			function close_to(n,    i) {
@@ -208,6 +217,54 @@ sidebar)
 				printf "<li class=\"page\"><a href=\"%s\">&rsaquo; %s</a></li>\n", url, title
 			}
 			END { close_to(0) }
+		'
+		echo '</ul>'
+	} > "$out"
+	;;
+words-index)
+	out="$1"
+	src_dir="$2"
+	{
+		echo '<ul class="words-index">'
+		awk '
+			function flush(    n, p, date, label, u) {
+				if (page == "") return
+				n = split(page, p, "/")
+				if (p[1] == "words" && n == 5 &&
+				    p[2] ~ /^[0-9][0-9][0-9][0-9]$/ &&
+				    p[3] ~ /^[0-9][0-9]$/ &&
+				    p[4] ~ /^[0-9][0-9]$/ &&
+				    url != "") {
+					date = p[2] "-" p[3] "-" p[4]
+					label = nav == "" ? title : nav
+					u = url
+					gsub(/\$\(PAGE\)/, page, u)
+					printf "%s|%s|%s\n", date, u, label
+				}
+			}
+			FNR==1 {
+				if (NR > 1) flush()
+				page=""; title=""; nav=""; url=""
+			}
+			/^PAGE := / { flush(); page=substr($0, 9); title=""; nav=""; url="" }
+			/^TITLE\.\$\(PAGE\) = / { title=substr($0, 17) }
+			/^NAV\.\$\(PAGE\) = / { nav=substr($0, 15) }
+			/^URL\.\$\(PAGE\) := / { url=substr($0, 16) }
+			END { flush() }
+		' "$src_dir/mk/words.mk" |
+		sort -t'|' -k1,1r |
+		awk -F'|' '
+			function escape(s) {
+				gsub(/&/, "\\&amp;", s)
+				gsub(/</, "\\&lt;", s)
+				gsub(/>/, "\\&gt;", s)
+				gsub(/"/, "\\&quot;", s)
+				return s
+			}
+			{
+				printf "<li><time datetime=\"%s\">%s</time> <a href=\"%s\">%s</a></li>\n",
+					$1, $1, $2, escape($3)
+			}
 		'
 		echo '</ul>'
 	} > "$out"
@@ -301,6 +358,9 @@ page)
 		echo '<main class="content">'
 		printf '<div class="head" role="doc-pageheader" aria-label="Manual header line"><span class="head-ltitle">%s</span> <span class="head-vol">%s</span> <span class="head-rtitle">%s</span></div>\n' "$label" "$title" "$label"
 		cat "$out_dir/$rel.body.html"
+		if [ "$rel" = "words/index" ]; then
+			cat "$out_dir/words/index.list.html"
+		fi
 		printf '<div class="foot" role="doc-pagefooter" aria-label="Manual footer line"><span class="foot-left"></span><span class="foot-date">%s</span> <span class="foot-os foot-right">%s</span></div>\n' "$date_dd" "$os"
 		echo '</main>'
 		echo '</div>'
@@ -321,7 +381,7 @@ serve)
 	python3 -m http.server "$port"
 	;;
 *)
-	echo "usage: $0 {raw|body|sidebar|page|serve} ..." >&2
+	echo "usage: $0 {raw|body|sidebar|words-index|page|serve} ..." >&2
 	exit 1
 	;;
 esac

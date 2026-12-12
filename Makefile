@@ -39,6 +39,12 @@ $(OUT_DIR)/sidebar.html: $(SRC_DIR)/manifest.mk $(PAGE_MK) $(HELPER)
 	@mkdir -p "$(dir $@)"
 	$(HELPER) sidebar "$@" "$(SRC_DIR)"
 
+$(OUT_DIR)/words/index.list.html: $(SRC_DIR)/mk/words.mk $(HELPER)
+	@mkdir -p "$(dir $@)"
+	$(HELPER) words-index "$@" "$(SRC_DIR)"
+
+$(OUT_DIR)/words/index.html: $(OUT_DIR)/words/index.list.html
+
 $(OUT_DIR)/%.html: $(OUT_DIR)/%.body.html $(OUT_DIR)/sidebar.html $(OUT_DIR)/mandoc.css $(OUT_DIR)/pub/style.css $(HELPER)
 	@mkdir -p "$(dir $@)"
 	$(HELPER) page "$@" "$*" "$(TITLE.$*)" "$(OS.$*)" "$(URL.$*)" "" "$(OUT_DIR)" "$(SITE_TITLE)" "$(SITE_SUBTITLE)" "$(URL.index)" "$(SRC_DIR)"

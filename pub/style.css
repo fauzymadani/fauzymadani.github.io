@@ -134,6 +134,26 @@ pre {
     white-space: nowrap;
 }
 
+.words-index {
+    list-style: disc;
+    margin: 0;
+    padding-left: 1.5em;
+}
+
+.words-index li {
+    margin-top: 0.5em;
+}
+
+.words-index time {
+    padding: 0.15em 0.35em;
+    background: #EAE7DF;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 90%;
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+}
+
 .side-nav {
     list-style: none;
     margin: 0;

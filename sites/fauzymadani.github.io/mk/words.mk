@@ -15,6 +15,16 @@ URL.$(PAGE) := /$(PAGE).html
 $(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
 $(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1
 
+PAGE := words/index
+HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
+TITLE.$(PAGE) = words
+NAV.$(PAGE) = all posts
+OS.$(PAGE) = fauzymadani.github.io
+URL.$(PAGE) := /$(PAGE).html
+
+$(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
+$(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1
+
 PAGE := words/2026/08/22/gwx
 HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
 TITLE.$(PAGE) = gwx
