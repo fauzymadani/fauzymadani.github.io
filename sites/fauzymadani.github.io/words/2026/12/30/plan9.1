@@ -1,0 +1,129 @@
+.Dd Dec 30, 2026
+.Dt PLAN9 1
+.Os fauzymadani.github.io
+.Sh Tinkering with Plan 9 in QEMU
+.Bd -literal
+<figure>
+<img src="/screen.png" alt="9front desktop running Rio with a custom wallpaper" style="max-width:100%;height:auto">
+</figure>
+.Ed
+.Pp
+Plan 9 is a compact, uniform operating system built as a successor to Unix. It was never meant to be a product. It is a research system for trying a different way of computing. Its developers assumed that CPUs would get cheap, that good networking would matter, and that the traditional workstation was the wrong model.
+.Pp
+I wanted to run 9front locally in QEMU on Arch Linux, make it into a usable graphical desktop, and modify Rio's source directly instead of using a third-party fork. This page covers every step, from a bare QCOW2 image to a patched window manager with a custom font, wallpaper, and theme.
+.Sh 1. Booting 9front in QEMU
+.Pp
+Grab the official amd64 QCOW2 image from 9front.org and decompress it:
+.Bd -literal -offset indent
+$ curl -O http://9front.org/iso/9front-11952.amd64.qcow2.gz
+$ gunzip 9front-11952.amd64.qcow2.gz
+.Ed
+.Pp
+The prebuilt image is sparse. It reports a 3.68 GiB virtual size but uses only about 525 MiB on disk. Launch it with KVM and a VirtIO SCSI disk, since legacy virtio-blk causes I/O errors in 9front:
+.Bd -literal -offset indent
+$ qemu-system-x86_64 \\
+  -machine q35 -enable-kvm -cpu host -m 2G \\
+  -device virtio-scsi-pci,id=scsi \\
+  -drive if=none,id=vd0,file=9front-11952.amd64.qcow2,media=disk \\
+  -device scsi-hd,drive=vd0 \\
+  -netdev user,id=vioif0,hostfwd=tcp:127.0.0.1:17019-:17019,hostfwd=tcp:127.0.0.1:5567-:567 \\
+  -device virtio-net-pci,netdev=vioif0 \\
+  -vga std -display gtk
+.Ed
+.Sh 2. Getting Rio (The Window Manager)
+.Pp
+Rio is Plan 9's window manager. It is a mouse-driven desktop with no title bars. The stock QCOW2 image boots headless, so Rio fails with "bind: #i: no frame buffer". To fix this, edit /n/9fat/plan9.ini inside 9front. Back up the existing file first, because the command below overwrites it:
+.Bd -literal -offset indent
+9fs 9fat
+cp /n/9fat/plan9.ini /n/9fat/plan9.ini.bak
+cat > /n/9fat/plan9.ini <<'EOF'
+bootfile=9pc64
+console=0
+service=terminal
+vgasize=1024x768x16
+monitor=vesa
+mouseport=ps2
+EOF
+fshalt -r
+.Ed
+.Pp
+After reboot, Rio starts with a plain grey background. Right-click (Button 3) on the desktop to open the menu with New, Resize, Move, Delete, and Hide.
+.Sh 3. Go Mono Font
+.Pp
+The stock fonts are limited. To use Go Mono, convert the TTF file to Plan 9 subfont format on Arch with ttf9p:
+.Bd -literal -offset indent
+$ git clone https://github.com/friedelschoen/ttfs
+$ cd ttfs && go build ./cmd/...
+$ ./ttf9p -dpi 96 -hinting full 11 gomono Go-Mono.ttf
+$ mkdir gomono11 && mv gomono.11.* gomono11/
+$ cd gomono11 && ls > filelist && python3 -m http.server 8000
+.Ed
+.Pp
+Inside 9front, download them through QEMU's user-mode gateway at 10.0.2.2:
+.Bd -literal -offset indent
+ip/ipconfig
+mkdir -p /lib/font/bit/gomono
+hget http://10.0.2.2:8000/filelist > /tmp/filelist
+for(f in `{cat /tmp/filelist})
+    hget http://10.0.2.2:8000/$f > /lib/font/bit/gomono/$f
+.Ed
+.Pp
+To make it the default, add this to /usr/glenda/lib/profile above the switch($service) block:
+.Bd -literal -offset indent
+font=/lib/font/bit/gomono/gomono.11.font
+.Ed
+.Sh 4. Patching Rio for Wallpapers and Custom Colors
+.Pp
+Stock Rio cannot show a wallpaper, and its border colors are fixed in the source. Patch /sys/src/cmd/rio/data.c inside iconinit(), converting your image to Plan 9 format first:
+.Bd -literal -offset indent
+jpg -9t /tmp/wallpaper.jpg > /usr/glenda/lib/wallpaper
+.Ed
+.Pp
+Replace the color allocations and add the wallpaper block. The wallpaper code sits in its own braced block, because Plan 9 C requires all declarations in a block to come before its statements:
+.Bd -literal -offset indent
+cols[BACK] = display->white;
+cols[BORD] = allocimage(display, Rect(0,0,2,2), CMAP8, 1, 0x000000FF);
+draw(cols[BORD], Rect(1,1,2,2), display->white, nil, ZP);
+draw(cols[BORD], Rect(0,0,1,1), display->white, nil, ZP);
+cols[TEXT] = display->black;
+cols[HTEXT] = display->white;
+cols[HIGH] = allocimage(display, Rect(0,0,1,1), CMAP8, 1, 0x72DEC2FF);
+titlecol = allocimage(display, Rect(0,0,1,1), CMAP8, 1, 0x000000FF);
+lighttitlecol = allocimage(display, Rect(0,0,1,1), CMAP8, 1, 0x000000FF);
+
+{
+    int fd;
+    Image *bimg = nil;
+    fd = open("/usr/glenda/lib/wallpaper", OREAD);
+    if (fd >= 0) {
+        bimg = readimage(display, fd, 0);
+        close(fd);
+    }
+    if (bimg){
+        background = allocimage(display, Rect(0, 0, Dx(bimg->r), Dy(bimg->r)), RGB24, 1, 0x000000FF);
+        draw(background, background->r, bimg, 0, bimg->r.min);
+    } else
+        fprint(2, "iconinit: %r\\n");
+}
+.Ed
+.Pp
+To inset the scrollbar, patch wscrdraw() in /sys/src/cmd/rio/scrl.c:
+.Bd -literal -offset indent
+r2.max.x = r2.max.x+1;
+draw(b, r2, w->cols[TEXT], nil, ZP);
+r2.min.x = r2.max.x-1;
+draw(b, r2, w->cols[BORD], nil, ZP);
+.Ed
+.Pp
+Rebuild and install:
+.Bd -literal -offset indent
+cd /sys/src/cmd/rio
+mk install
+mk clean
+fshalt -r
+.Ed
+.Sh 5. Notes
+.Pp
+Two problems took hours to track down. First, the 6c compiler does not allow variable declarations after statements, so keep declarations at the top of their block, as the wallpaper code above does. Second, a stray non-ASCII byte in a pasted line caused a confusing error: data.c:196 syntax error, last name: draw. The byte was on line 195, the line before the one the compiler reported, because the lexer reads ahead. To find such bytes, run grep -n '[^ -~<TAB>]' data.c, where <TAB> is a literal tab character, and retype any line it lists.
+.Pp
+With the window manager patched, the font installed, and the theme compiled in, 9front works as a usable desktop. It keeps the clean, uniform design of Plan 9, with a better font and a wallpaper.

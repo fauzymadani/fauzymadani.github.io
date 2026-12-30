@@ -44,3 +44,13 @@ URL.$(PAGE) := /$(PAGE).html
 
 $(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
 $(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1
+
+PAGE := words/2026/12/30/plan9
+HTML_TARGETS := $(HTML_TARGETS) $(OUT_DIR)/$(PAGE).html
+TITLE.$(PAGE) = plan9
+NAV.$(PAGE) = Tinkering with Plan9 in Qemu
+OS.$(PAGE) = fauzymadani.github.io
+URL.$(PAGE) := /$(PAGE).html
+
+$(OUT_DIR)/$(PAGE).html: $(SRC_DIR)/mk/words.mk
+$(OUT_DIR)/$(PAGE).raw.html: $(SRC_DIR)/$(PAGE).1

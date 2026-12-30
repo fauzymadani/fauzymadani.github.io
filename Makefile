@@ -21,7 +21,7 @@ HELPER = ./bin/helper
 
 .PHONY: all build serve clean dirs new-post new-page
 
-build: dirs $(HTML_TARGETS) $(STATIC_TARGETS) $(OUT_DIR)/mandoc.css $(OUT_DIR)/pub/style.css
+build: dirs $(HTML_TARGETS) $(STATIC_TARGETS) $(OUT_DIR)/screen.png $(OUT_DIR)/mandoc.css $(OUT_DIR)/pub/style.css
 	@echo "mite: built $(SRC_DIR) -> $(OUT_DIR)"
 
 dirs:
@@ -52,6 +52,10 @@ $(OUT_DIR)/%.html: $(OUT_DIR)/%.body.html $(OUT_DIR)/sidebar.html $(OUT_DIR)/man
 $(STATIC_TARGETS):
 	@mkdir -p "$(dir $@)"
 	cp "$(SRC_DIR)/$(@:$(OUT_DIR)/%=%)" "$@"
+
+$(OUT_DIR)/screen.png: screen.png
+	@mkdir -p "$(dir $@)"
+	cp "$<" "$@"
 
 $(OUT_DIR)/pub/style.css: pub/style.css
 	@mkdir -p "$(dir $@)"
